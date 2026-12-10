@@ -19,6 +19,7 @@ import type { PetAction } from '../components/PetStage';
 import { audioPlayer } from '../audio/player';
 import { PP, ppAgeDays, ppHatchInMs, ppPetById } from '../game/logic';
 import { useGameStore } from '../game/store';
+import { maybeCheer } from '../game/cheer';
 import { COLORS, METER_DEFS, roomBackground, sharedStyles } from './theme';
 import { ACTION_BUBBLES, useAudioPrefs, useToast } from './helpers';
 
@@ -57,6 +58,10 @@ export default function RoomScreen() {
     return () => clearInterval(id);
   }, []);
   const grumpy = now < (state?.tantrumUntil ?? 0);
+  // Happy, grown pet = a good moment for the store's own rating sheet.
+  useEffect(() => {
+    maybeCheer(stageIndex, mood === 'happy' || mood === 'excited');
+  }, [stageIndex, mood]);
   const room = roomBackground(save.shop.bg);
 
   const playAction = useCallback((a: PetAction, ms = 1500) => {
