@@ -299,3 +299,49 @@ workflows:
         key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
         issuer_id: $APP_STORE_CONNECT_ISSUER_ID
         submit_to_testflight: true
+
+  # One-time export of the Android upload keystores Codemagic holds (Dec 23, 2026, Jimmy
+  # approved "all 3"): Codemagic can't download an uploaded keystore, so this job copies each
+  # one, with its alias and passwords, into a private build artifact. They are then saved to
+  # Documents\app-signing-keys\<app> on Jimmy's PC. Linux, manual start only. No secrets here.
+  export-signing-keys:
+    name: Export Android signing keys (one-time)
+    instance_type: linux_x2
+    max_build_duration: 10
+    environment:
+      android_signing:
+        - keystore_reference: boba-buddies-release-keystore
+          keystore_environment_variable: BOBA_KS
+          keystore_password_environment_variable: BOBA_KS_PASS
+          key_alias_environment_variable: BOBA_ALIAS
+          key_password_environment_variable: BOBA_KEY_PASS
+        - keystore_reference: ocarina-release-keystore
+          keystore_environment_variable: OCARINA_KS
+          keystore_password_environment_variable: OCARINA_KS_PASS
+          key_alias_environment_variable: OCARINA_ALIAS
+          key_password_environment_variable: OCARINA_KEY_PASS
+        - keystore_reference: amp-test-prep-release-keystore
+          keystore_environment_variable: AMP_KS
+          keystore_password_environment_variable: AMP_KS_PASS
+          key_alias_environment_variable: AMP_ALIAS
+          key_password_environment_variable: AMP_KEY_PASS
+    scripts:
+      - name: Pack the keystores
+        script: |
+          set -e
+          OUT="$CM_BUILD_DIR/signing-keys"
+          mkdir -p "$OUT"
+          pack() {
+            app="$1"; ks="$2"; kspass="$3"; alias="$4"; keypass="$5"
+            mkdir -p "$OUT/$app"
+            cp "$ks" "$OUT/$app/$app-upload.jks"
+            printf 'storeFile=%s-upload.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$app" "$kspass" "$alias" "$keypass" > "$OUT/$app/keystore.properties"
+            keytool -list -v -keystore "$ks" -storepass "$kspass" -alias "$alias" | grep -E "Alias name|SHA1:|SHA256:|Valid from" > "$OUT/$app/fingerprint.txt"
+          }
+          pack boba-buddies "$BOBA_KS" "$BOBA_KS_PASS" "$BOBA_ALIAS" "$BOBA_KEY_PASS"
+          pack ocarina-tracker "$OCARINA_KS" "$OCARINA_KS_PASS" "$OCARINA_ALIAS" "$OCARINA_KEY_PASS"
+          pack amp-test-prep "$AMP_KS" "$AMP_KS_PASS" "$AMP_ALIAS" "$AMP_KEY_PASS"
+          cd "$CM_BUILD_DIR" && zip -qr android-signing-keys.zip signing-keys
+          ls -la signing-keys/*
+    artifacts:
+      - android-signing-keys.zip
