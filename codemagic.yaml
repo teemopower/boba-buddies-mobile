@@ -310,17 +310,17 @@ workflows:
     max_build_duration: 10
     environment:
       android_signing:
-        - keystore_reference: boba-buddies-release-keystore
+        - keystore: boba-buddies-release-keystore
           keystore_environment_variable: BOBA_KS
           keystore_password_environment_variable: BOBA_KS_PASS
           key_alias_environment_variable: BOBA_ALIAS
           key_password_environment_variable: BOBA_KEY_PASS
-        - keystore_reference: ocarina-release-keystore
+        - keystore: ocarina-release-keystore
           keystore_environment_variable: OCARINA_KS
           keystore_password_environment_variable: OCARINA_KS_PASS
           key_alias_environment_variable: OCARINA_ALIAS
           key_password_environment_variable: OCARINA_KEY_PASS
-        - keystore_reference: amp-test-prep-release-keystore
+        - keystore: amp-test-prep-release-keystore
           keystore_environment_variable: AMP_KS
           keystore_password_environment_variable: AMP_KS_PASS
           key_alias_environment_variable: AMP_ALIAS
