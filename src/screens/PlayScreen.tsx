@@ -1,6 +1,7 @@
 /**
- * Play screen — the 3 mini-games, with the extension's EXACT rules
- * (popup.js):
+ * Play screen — 8 mini-games. The first three keep the extension's EXACT
+ * rules (popup.js); the five added Dec 23, 2026 (Boba Catch, Peekaboo,
+ * Copy the Dance, Treat Stack, Hide and Seek) live in games/MoreGames.tsx:
  *
  *  - Catch the Star: catch 8 stars in 15s, tap the ⭐ where it spawns.
  *  - Memory Match: 8 cards, 4 pairs (🍡🧋⭐🍓); flip two, a match stays,
@@ -19,6 +20,7 @@
  * Music: playtime while on this tab.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
@@ -26,13 +28,19 @@ import { audioPlayer } from '../audio/player';
 import { gameReward, useGameStore } from '../game/store';
 import { COLORS, sharedStyles } from './theme';
 import { useToast } from './helpers';
+import { BobaCatchGame, DanceGame, HideSeekGame, PeekabooGame, StackGame } from './games/MoreGames';
 
-type GameId = 'star' | 'memory' | 'jump';
+type GameId = 'star' | 'memory' | 'jump' | 'boba' | 'peek' | 'dance' | 'stack' | 'hide';
 
 const GAMES: { id: GameId; emoji: string; name: string; desc: string }[] = [
   { id: 'star', emoji: '⭐', name: 'Catch the Star', desc: 'Catch 8 stars in 15 seconds!' },
   { id: 'memory', emoji: '🃏', name: 'Memory Match', desc: 'Find all 4 pairs: 🍡🧋⭐🍓' },
   { id: 'jump', emoji: '🐰', name: 'Jump!', desc: 'Clear 8 rocks in 30 seconds!' },
+  { id: 'boba', emoji: '🧋', name: 'Boba Catch', desc: 'Catch 10 pearls in your cup in 25 seconds!' },
+  { id: 'peek', emoji: '🙈', name: 'Peekaboo', desc: 'Tap your pal 10 times before it hides!' },
+  { id: 'dance', emoji: '💃', name: 'Copy the Dance', desc: 'Copy your pal’s moves, up to 5 in a row!' },
+  { id: 'stack', emoji: '🍡', name: 'Treat Stack', desc: 'Stack 8 mochi without a miss!' },
+  { id: 'hide', emoji: '🫣', name: 'Hide and Seek', desc: 'Follow the cup your pal hides under!' },
 ];
 
 export default function PlayScreen() {
@@ -40,6 +48,8 @@ export default function PlayScreen() {
   const mood = useGameStore((s) => s.mood);
   const coins = useGameStore((s) => s.save.coins);
   const [openGame, setOpenGame] = useState<GameId | null>(null);
+  const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
+  const wantScroll = useRef(false);
   const { showToast, ToastView } = useToast();
 
   useFocusEffect(
@@ -59,6 +69,10 @@ export default function PlayScreen() {
     }
     audioPlayer.playSfx('button');
     setOpenGame(id);
+    // With 8 games the list fills the screen: bring the opened game into view
+    // once it has laid out (onContentSizeChange), with a timer as a fallback.
+    wantScroll.current = true;
+    setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 250);
   };
 
   return (
@@ -67,7 +81,16 @@ export default function PlayScreen() {
         <Text style={sharedStyles.brand}>🎮 Play</Text>
         <Text style={sharedStyles.coins} testID="coins">🪙 {coins}</Text>
       </View>
-      <ScrollView contentContainerStyle={sharedStyles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        ref={scroller}
+        contentContainerStyle={sharedStyles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        onContentSizeChange={() => {
+          if (!wantScroll.current) return;
+          wantScroll.current = false;
+          scroller.current?.scrollToEnd({ animated: true });
+        }}
+      >
         <Text style={sharedStyles.title}>Mini-games</Text>
         <Text style={sharedStyles.subBig}>
           Win a game: +15 coins, +12 happiness (Star Toy: +8 more), weight −1. Just playing: +3 coins, +4 happiness.
@@ -96,6 +119,11 @@ export default function PlayScreen() {
         {openGame === 'star' && <StarGame key="star" onClose={() => setOpenGame(null)} />}
         {openGame === 'memory' && <MemoryGame key="memory" onClose={() => setOpenGame(null)} />}
         {openGame === 'jump' && <JumpGame key="jump" onClose={() => setOpenGame(null)} />}
+        {openGame === 'boba' && <BobaCatchGame key="boba" onClose={() => setOpenGame(null)} />}
+        {openGame === 'peek' && <PeekabooGame key="peek" onClose={() => setOpenGame(null)} />}
+        {openGame === 'dance' && <DanceGame key="dance" onClose={() => setOpenGame(null)} />}
+        {openGame === 'stack' && <StackGame key="stack" onClose={() => setOpenGame(null)} />}
+        {openGame === 'hide' && <HideSeekGame key="hide" onClose={() => setOpenGame(null)} />}
       </ScrollView>
       {ToastView}
     </View>

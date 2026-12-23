@@ -1132,3 +1132,9 @@ const styles = StyleSheet.create({
     position: 'absolute',
   },
 });
+
+/** A still frame of a pet (for mini-games). Unknown ids fall back to Momo. */
+export function petStill(id: string, kind: 'base' | 'happy' | 'sad' = 'base'): ImageSourcePropType {
+  const assets = (PET_ASSETS as Record<string, PetAssets>)[id] ?? PET_ASSETS.momo;
+  return assets[kind];
+}
