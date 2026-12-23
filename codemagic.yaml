@@ -14,7 +14,7 @@
 # user's go-ahead.
 #
 # Workflows:
-#   android-production-aab — signed release AAB (versionCode 11, version 1.0.2).
+#   android-production-aab — signed release AAB (versionCode 12, version 1.0.2).
 #   ios-production-ipa     — signed release IPA (build 3, version 1.0.1).
 #   iOS build numbers are independent of Android's versionCode: iOS starts
 #   at build 1 (this is the first iOS build) and bumps 1, 2, 3… per
@@ -74,7 +74,7 @@
 
 workflows:
   android-production-aab:
-    name: Android production AAB (versionCode 11)
+    name: Android production AAB (versionCode 12)
     max_build_duration: 60
     # Free plan: only mac_mini_m2 is available without billing enabled
     # (linux_x2 / mac_mini_m4 / linux_x4 / windows_x2 all require billing).
@@ -108,7 +108,7 @@ workflows:
 
       - name: Verify generated versionCode
         script: |
-          grep -n "versionCode 11" android/app/build.gradle
+          grep -n "versionCode 12" android/app/build.gradle
           grep -n 'versionName "1.0.2"' android/app/build.gradle
 
       - name: Set Android SDK location
