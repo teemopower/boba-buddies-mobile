@@ -109,7 +109,7 @@ workflows:
       - name: Verify generated versionCode
         script: |
           grep -n "versionCode 11" android/app/build.gradle
-          grep -n 'versionName "1.0.1"' android/app/build.gradle
+          grep -n 'versionName "1.0.2"' android/app/build.gradle
 
       - name: Set Android SDK location
         script: |
