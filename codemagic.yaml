@@ -14,7 +14,7 @@
 # user's go-ahead.
 #
 # Workflows:
-#   android-production-aab — signed release AAB (versionCode 10).
+#   android-production-aab — signed release AAB (versionCode 11, version 1.0.2).
 #   ios-production-ipa     — signed release IPA (build 3, version 1.0.1).
 #   iOS build numbers are independent of Android's versionCode: iOS starts
 #   at build 1 (this is the first iOS build) and bumps 1, 2, 3… per
@@ -74,7 +74,7 @@
 
 workflows:
   android-production-aab:
-    name: Android production AAB (versionCode 10)
+    name: Android production AAB (versionCode 11)
     max_build_duration: 60
     # Free plan: only mac_mini_m2 is available without billing enabled
     # (linux_x2 / mac_mini_m4 / linux_x4 / windows_x2 all require billing).
@@ -108,7 +108,7 @@ workflows:
 
       - name: Verify generated versionCode
         script: |
-          grep -n "versionCode 10" android/app/build.gradle
+          grep -n "versionCode 11" android/app/build.gradle
           grep -n 'versionName "1.0.1"' android/app/build.gradle
 
       - name: Set Android SDK location
@@ -165,7 +165,7 @@ workflows:
       - android/app/build/outputs/bundle/release/app-release.aab
 
   ios-production-ipa:
-    name: iOS production IPA (build 3)
+    name: iOS production IPA (build 3 - bump buildNumber before the next iOS build)
     max_build_duration: 60
     # Free plan: only mac_mini_m2 is available without billing enabled
     # (the 500 free minutes/month are Mac mini M2 minutes).
@@ -217,7 +217,7 @@ workflows:
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" ios/BobaBuddies/Info.plist)
           echo "CFBundleVersion=$BUILD_NUMBER CFBundleShortVersionString=$VERSION"
           [ "$BUILD_NUMBER" = "3" ] || { echo "ERROR: expected build number 3, got $BUILD_NUMBER" >&2; exit 1; }
-          [ "$VERSION" = "1.0.1" ] || { echo "ERROR: expected version 1.0.1, got $VERSION" >&2; exit 1; }
+          [ "$VERSION" = "1.0.2" ] || { echo "ERROR: expected version 1.0.2, got $VERSION" >&2; exit 1; }
           ENCRYPTION=$(/usr/libexec/PlistBuddy -c "Print ITSAppUsesNonExemptEncryption" ios/BobaBuddies/Info.plist)
           echo "ITSAppUsesNonExemptEncryption=$ENCRYPTION"
           [ "$ENCRYPTION" = "false" ] || { echo "ERROR: expected ITSAppUsesNonExemptEncryption false, got $ENCRYPTION" >&2; exit 1; }
