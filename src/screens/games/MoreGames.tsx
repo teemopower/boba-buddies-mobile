@@ -1,5 +1,5 @@
 /**
- * Four more mini-games (Dec 23, 2026; Treat Stack was cut after testing). Same reward rules as the first three:
+ * Five more mini-games (Dec 23, 2026). Same reward rules as the first three:
  * every game ends with gameReward(won) — win +15 coins / +12 happiness
  * (+8 with Star Toy) / weight −1; a loss +3 coins / +4 happiness.
  *
@@ -8,6 +8,8 @@
  *    tapping the storm cloud costs one.
  *  - Copy the Dance: your pal dances a sequence; copy it. Rounds of 3, 4, 5
  *    moves; one wrong move ends the game.
+ *  - Treat Stack: drop the sliding mochi onto the stack; stack 8 without
+ *    missing by more than half a mochi.
  *  - Hide and Seek: watch which cup your pal hides under, follow the
  *    shuffle, pick the cup. Win 3 of 4 rounds.
  *
@@ -535,6 +537,137 @@ export function DanceGame({ onClose }: { onClose: () => void }) {
 }
 
 // ---------------------------------------------------------------------------
+// Treat Stack — stack 8 mochi
+// ---------------------------------------------------------------------------
+
+const PIECE_W = 30; // % of field width
+const PIECE_H = 20; // px
+const MOCHI_COLORS = ['#ffd6e5', '#e7f6d5', '#fff2c7', '#e3e8ff'];
+
+export function StackGame({ onClose }: { onClose: () => void }) {
+  const GOAL = 8;
+  const [phase, setPhase] = useState<Phase>('ready');
+  const [stack, setStack] = useState<number[]>([35]);
+  const [mx, setMx] = useState(0);
+  const [result, setResult] = useState<Result>(null);
+  const g = useRef({ stack: [35] as number[], x: 0, dir: 1, over: false });
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stop = useCallback(() => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+  }, []);
+  useEffect(() => stop, [stop]);
+
+  const start = useCallback(() => {
+    stop();
+    g.current = { stack: [35], x: 0, dir: 1, over: false };
+    setStack([35]);
+    setMx(0);
+    setResult(null);
+    setPhase('playing');
+    timer.current = setInterval(() => {
+      const s = g.current;
+      const speed = 1.6 + 0.3 * (s.stack.length - 1);
+      s.x += s.dir * speed;
+      if (s.x >= 100 - PIECE_W) {
+        s.x = 100 - PIECE_W;
+        s.dir = -1;
+      } else if (s.x <= 0) {
+        s.x = 0;
+        s.dir = 1;
+      }
+      setMx(s.x);
+    }, 30);
+  }, [stop]);
+
+  const drop = () => {
+    const s = g.current;
+    if (phase !== 'playing' || s.over) return;
+    const top = s.stack[s.stack.length - 1];
+    const off = Math.abs(s.x - top);
+    if (off > PIECE_W / 2) {
+      s.over = true;
+      stop();
+      setResult(finish(false, s.stack.length - 1));
+      setPhase('done');
+      return;
+    }
+    s.stack = [...s.stack, s.x];
+    setStack(s.stack);
+    audioPlayer.playSfx(off < 3 ? 'ding' : 'tap');
+    if (s.stack.length - 1 >= GOAL) {
+      s.over = true;
+      stop();
+      setResult(finish(true, GOAL));
+      setPhase('done');
+      return;
+    }
+    s.x = Math.random() < 0.5 ? 0 : 100 - PIECE_W;
+    s.dir = s.x === 0 ? 1 : -1;
+  };
+
+  // Show the top 6 pieces; the moving one sits just above them.
+  const VISIBLE = 6;
+  const shown = stack.slice(-VISIBLE);
+  const placed = stack.length - 1;
+
+  return (
+    <View style={gs.gameArea} testID="game-stack">
+      <Text style={gs.gTitle}>🍡 Treat Stack</Text>
+      {phase === 'done' && result ? (
+        <ResultCard
+          title={result.won ? '🎉 What a tower!' : '💥 It toppled!'}
+          detail={`Stacked ${result.score} / ${GOAL} mochi. ${rewardLine(result.won, result)}`}
+          onAgain={start}
+          onBack={onClose}
+        />
+      ) : (
+        <>
+          <Text style={gs.gStatus}>
+            Tap DROP to land the sliding mochi on the stack. Stack <Text style={gs.bold}>{GOAL}</Text> without missing!
+          </Text>
+          <Text style={gs.gStatus} testID="stack-score">
+            Stacked: {placed} / {GOAL}
+          </Text>
+          <Pressable style={gs.field} onPress={drop} disabled={phase !== 'playing'} testID="stack-field">
+            {shown.map((x, i) => (
+              <View
+                key={stack.length - shown.length + i}
+                style={[
+                  st.mochi,
+                  {
+                    left: `${x}%`,
+                    bottom: 6 + i * PIECE_H,
+                    backgroundColor: MOCHI_COLORS[(stack.length - shown.length + i) % MOCHI_COLORS.length],
+                  },
+                ]}
+              />
+            ))}
+            {phase === 'playing' && (
+              <View
+                style={[st.mochi, st.mochiMoving, { left: `${mx}%`, bottom: 6 + shown.length * PIECE_H + 18 }]}
+                testID={`stack-moving-${Math.round(mx)}-top-${Math.round(stack[stack.length - 1])}`}
+              />
+            )}
+          </Pressable>
+          <View style={gs.row}>
+            {phase === 'ready' ? (
+              <StartBtn onPress={start} testID="stack-start" />
+            ) : (
+              <Pressable style={[gs.miniBtn, gs.bigBtn]} onPress={drop} testID="stack-drop">
+                <Text style={gs.miniBtnText}>⬇️ DROP</Text>
+              </Pressable>
+            )}
+            <CloseBtn onPress={() => { stop(); onClose(); }} />
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Hide and Seek — follow the cup, 3 of 4 rounds
 // ---------------------------------------------------------------------------
 
@@ -791,6 +924,18 @@ const st = StyleSheet.create({
   },
   dim: {
     opacity: 0.45,
+  },
+  mochi: {
+    position: 'absolute',
+    width: `${PIECE_W}%`,
+    height: PIECE_H - 2,
+    borderRadius: 9,
+    borderWidth: 2,
+    borderColor: COLORS.pinkDark,
+  },
+  mochiMoving: {
+    backgroundColor: '#fff',
+    borderStyle: 'dashed',
   },
   cupField: {
     height: 170,
