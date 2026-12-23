@@ -82,6 +82,8 @@ export interface ShopState {
   bg: string | null;
   /** medicine bottles in stock (bought in the Shop, used from the Room). */
   medicine: number;
+  /** when the last free weekly bottle was given (0 = never). */
+  medFreeAt: number;
 }
 
 export interface Save {
@@ -178,7 +180,7 @@ export const PP = {
     { id: 'bobaTea', name: 'Boba Tea', price: 10, icon: '🧋', desc: 'A tasty drink: +40 Thirst, +8 Happy.', kind: 'drink' },
     { id: 'blanket', name: 'Cozy Blanket', price: 60, icon: '🛏️', desc: 'Sleep restores Energy twice as fast.', kind: 'passive' },
     { id: 'treatJar', name: 'Treat Jar', price: 15, icon: '🍪', desc: 'A jar of treats: +30 Hunger, +10 Happy.', kind: 'food' },
-    { id: 'medicine', name: 'Medicine', price: 60, icon: '💊', desc: 'Keep it for when your pal gets sick: one dose is a full cure.', kind: 'medicine' },
+    { id: 'medicine', name: 'Medicine', price: 15, icon: '💊', desc: 'A full cure when your pal is sick. You also get 1 free each week.', kind: 'medicine' },
     { id: 'garden', name: 'Sunny Garden', price: 60, icon: '🌸', desc: 'A sunny garden room theme.', kind: 'bg' },
     { id: 'night', name: 'Cozy Night', price: 60, icon: '🌙', desc: 'A starry night room theme.', kind: 'bg' },
   ] as ShopItem[],
@@ -251,7 +253,7 @@ export function ppDefaultSave(now: number): Save {
     version: PP.VERSION,
     activePet: 'momo',
     coins: 50,
-    shop: { owned: [], blanket: false, starToy: false, bg: null, medicine: 0 },
+    shop: { owned: [], blanket: false, starToy: false, bg: null, medicine: 0, medFreeAt: 0 },
     ownedPets: [],
     pets,
     createdAt: now,
@@ -446,6 +448,23 @@ export function ppDayString(date: Date): string {
  * Returns the coins awarded (0 when nothing is due). Mutates save.
  * All-green requires every meter > 80 (strictly), same as the extension.
  */
+/** A free Medicine bottle at most once a week. */
+export const MED_FREE_EVERY_MS = 7 * 86400000;
+
+/**
+ * Weekly free Medicine (Dec 23, 2026): tops the stock up to 1 bottle, never
+ * more. Due when the stock is 0 and the last free bottle was given 7+ days
+ * ago (or never, so new and updating players get one at once). Returns true
+ * when a bottle was given. Mutates save.
+ */
+export function ppWeeklyFreeMedicine(save: Save, now: number): boolean {
+  if ((save.shop.medicine || 0) > 0) return false;
+  if (now - (save.shop.medFreeAt || 0) < MED_FREE_EVERY_MS) return false;
+  save.shop.medicine = 1;
+  save.shop.medFreeAt = now;
+  return true;
+}
+
 export function ppApplyDailyBonuses(save: Save, now: number): { streakBonus: number; allGreenBonus: number } {
   const state = save.pets[save.activePet];
   if (!state) return { streakBonus: 0, allGreenBonus: 0 };
@@ -545,7 +564,8 @@ export function ppDoBath(state: PetState, now: number): void {
 }
 
 /**
- * Medicine (Dec 23, 2026, mobile only): bought in the Shop for 60 coins and kept
+ * Medicine (Dec 23, 2026, mobile only): 1 free a week (ppWeeklyFreeMedicine) or
+ * bought in the Shop for 15 coins (one game win), and kept
  * in stock (save.shop.medicine). Only when the mood is sick (health < 30 and
  * awake) and with at least one in stock. Uses one; a full cure (health 100,
  * dosesTaken back to 0). Replaces the old 10-coin, +25-health dose.

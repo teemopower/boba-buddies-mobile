@@ -49,6 +49,7 @@ import {
   PP,
   ppApplyDailyBonuses,
   ppDailyBonus,
+  ppWeeklyFreeMedicine,
   ppApplyDecay,
   ppBuyShopItem,
   ppClamp,
@@ -103,6 +104,8 @@ export interface DailyReward {
   streak: number;
   /** what tomorrow's visit will pay if the streak continues. */
   tomorrow: number;
+  /** the free weekly Medicine bottle was just given. */
+  freeMedicine: boolean;
 }
 
 export interface GameStore {
@@ -222,11 +225,12 @@ async function applyTick(opts: { daily: boolean; notify: boolean }): Promise<voi
   let reward: DailyReward | null = null;
   if (opts.daily) {
     const r = ppApplyDailyBonuses(next, now);
+    const freeMedicine = ppWeeklyFreeMedicine(next, now);
     // Not on the very first launch: the egg is hatching then, and the card would cover it.
     const brandNew = now - (next.createdAt || 0) < 2 * 60_000;
-    if ((r.streakBonus > 0 || r.allGreenBonus > 0) && !brandNew) {
+    if ((r.streakBonus > 0 || r.allGreenBonus > 0 || freeMedicine) && !brandNew) {
       const streak = state.streak.count;
-      reward = { visit: r.streakBonus, allGreen: r.allGreenBonus, streak, tomorrow: ppDailyBonus(streak + 1) };
+      reward = { visit: r.streakBonus, allGreen: r.allGreenBonus, streak, tomorrow: ppDailyBonus(streak + 1), freeMedicine };
     }
   }
   if (opts.notify) {

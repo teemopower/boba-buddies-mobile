@@ -8,7 +8,7 @@
  *    so the pet is seen sipping it.
  *  - Cozy Blanket 60: passive, sleep energy recovery doubled.
  *  - Treat Jar 15: consumable, +30 hunger / +10 happy; jumps to the Room.
- *  - Medicine 60: re-buyable, goes into stock; the Room's Medicine button
+ *  - Medicine 15: re-buyable, goes into stock (plus 1 free a week, top-up); the Room's Medicine button
  *    uses one when the pet is sick (full cure).
  *  - Sunny Garden 60 / Cozy Night 60: room backgrounds, Buy then
  *    Equip / Equipped.

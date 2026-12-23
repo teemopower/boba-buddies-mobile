@@ -3,7 +3,7 @@
  *
  * Copy, button rules and hints are the extension's (popup.js render()):
  *  - no actions while sleeping except Wake;
- *  - Medicine only when sick, from the stock bought in the Shop (60 coins, full cure);
+ *  - Medicine only when sick, from stock: 1 free bottle a week (top-up) or bought in the Shop (15 coins), full cure;
  *    with none in stock the button goes to the Shop;
  *  - Scold only during a tantrum (button hidden otherwise);
  *  - Potty is highlighted while a potty need is pending.
@@ -132,7 +132,7 @@ export default function RoomScreen() {
     : sick
       ? (save.shop.medicine || 0) > 0
         ? 'Sick! Give medicine to feel better. 🤒'
-        : 'Sick! Get medicine in the Shop (60 coins). 🤒'
+        : 'Sick! Get medicine in the Shop (15 coins). 🤒'
       : sad
         ? 'Too sad to play — fix a need and give a pat. 🥺'
         : mood === 'potty'
@@ -366,7 +366,9 @@ export default function RoomScreen() {
       {reward ? (
         <View style={styles.rewardWrap} testID="daily-reward">
           <View style={styles.rewardCard}>
-            <Text style={styles.rewardTitle}>{reward.visit > 0 ? 'Daily bonus! 🎁' : 'All green! ✨'}</Text>
+            <Text style={styles.rewardTitle}>
+              {reward.visit > 0 ? 'Daily bonus! 🎁' : reward.allGreen > 0 ? 'All green! ✨' : 'Free medicine! 💊'}
+            </Text>
             {reward.visit > 0 ? (
               <Text style={styles.rewardCoins}>+{reward.visit} 🪙</Text>
             ) : null}
@@ -377,6 +379,9 @@ export default function RoomScreen() {
             ) : null}
             {reward.allGreen > 0 ? (
               <Text style={styles.rewardLine}>+{reward.allGreen} 🪙 for keeping every meter green ✨</Text>
+            ) : null}
+            {reward.freeMedicine ? (
+              <Text style={styles.rewardLine}>💊 Free weekly medicine added!</Text>
             ) : null}
             {reward.visit > 0 ? (
               <Text style={styles.rewardNext}>

@@ -237,12 +237,12 @@ async function main(): Promise<void> {
     const ms = med.pets.momo;
     ms.meters.health = 20; // sick
     check('medicine blocked with none in stock', L.ppDoMedicine(med, NOW), false);
-    med.coins = 59;
-    check('medicine: shop refuses at 59 coins', L.ppBuyShopItem(med, 'medicine', NOW), false);
-    med.coins = 130;
+    med.coins = 14;
+    check('medicine: shop refuses at 14 coins', L.ppBuyShopItem(med, 'medicine', NOW), false);
+    med.coins = 40;
     check('medicine: buy one', L.ppBuyShopItem(med, 'medicine', NOW), true);
     check('medicine: re-buyable', L.ppBuyShopItem(med, 'medicine', NOW), true);
-    check('medicine: -60 coins each', med.coins, 10);
+    check('medicine: -15 coins each (one win)', med.coins, 10);
     check('medicine: 2 in stock', med.shop.medicine, 2);
     check('medicine: not a durable', med.shop.owned.includes('medicine'), false);
     check('medicine works when sick', L.ppDoMedicine(med, NOW), true);
@@ -252,6 +252,20 @@ async function main(): Promise<void> {
     check('medicine: cured resets doses', ms.dosesTaken, 0);
     check('medicine blocked when healthy', L.ppDoMedicine(med, NOW), false);
     check('medicine: kept when blocked', med.shop.medicine, 1);
+
+    // Weekly free bottle: top-up to 1, at most once every 7 days.
+    const wk = L.ppDefaultSave(NOW);
+    check('free med: new player gets one', L.ppWeeklyFreeMedicine(wk, NOW), true);
+    check('free med: stock 1', wk.shop.medicine, 1);
+    check('free med: never stacks past 1', L.ppWeeklyFreeMedicine(wk, NOW + 8 * 86400000), false);
+    check('free med: stays 1', wk.shop.medicine, 1);
+    wk.shop.medicine = 0;
+    check('free med: not again within the week', L.ppWeeklyFreeMedicine(wk, NOW + 6 * 86400000), false);
+    check('free med: again after 7 days', L.ppWeeklyFreeMedicine(wk, NOW + 7 * 86400000), true);
+    check('free med: stock 1 again', wk.shop.medicine, 1);
+    const old = L.ppDefaultSave(NOW) as any;
+    delete old.shop.medFreeAt; delete old.shop.medicine; // a 1.0.x save from before this field
+    check('free med: updating player gets one', L.ppWeeklyFreeMedicine(old, NOW), true);
   }
 
   // --- Extra: health drift ---------------------------------------------------
@@ -439,9 +453,8 @@ async function main(): Promise<void> {
     sickBroke.pets.momo.meters.health = 10; // sick + broke: the old soft-lock
     const sickBrokeWin = L.ppGameReward(sickBroke, true, NOW);
     check('sick + broke: win pays +15 coins', sickBrokeWin?.coins, 15);
-    // Medicine costs 60 now: a sick, broke pet can still play to earn it (4 wins).
-    for (let i = 0; i < 3; i++) L.ppGameReward(sickBroke, true, NOW);
-    check('sick + broke: 4 wins buy medicine', L.ppBuyShopItem(sickBroke, 'medicine', NOW), true);
+    // Medicine costs 15: one win buys it.
+    check('sick + broke: 1 win buys medicine', L.ppBuyShopItem(sickBroke, 'medicine', NOW), true);
     check('sick + broke: medicine cures', L.ppDoMedicine(sickBroke, NOW), true);
     const sickLose = L.ppDefaultSave(NOW);
     sickLose.pets.momo.meters.health = 10;
