@@ -48,6 +48,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import {
   PP,
   ppApplyDailyBonuses,
+  ppDailyBonus,
   ppApplyDecay,
   ppBuyShopItem,
   ppClamp,
@@ -92,8 +93,22 @@ Notifications.setNotificationHandler({
   }),
 });
 
+/** A daily bonus that was just paid, shown once in the Room until dismissed. */
+export interface DailyReward {
+  /** coins for today's visit (0 if only the all-green bonus paid). */
+  visit: number;
+  /** coins for all meters green (0 if not earned). */
+  allGreen: number;
+  /** days in a row, including today. */
+  streak: number;
+  /** what tomorrow's visit will pay if the streak continues. */
+  tomorrow: number;
+}
+
 export interface GameStore {
   save: Save;
+  reward: DailyReward | null;
+  dismissReward(): void;
   loaded: boolean;
   mood: MoodId;
   stageIndex: number;
@@ -204,7 +219,16 @@ async function applyTick(opts: { daily: boolean; notify: boolean }): Promise<voi
   if (!state) return;
   ppApplyDecay(state, now, { blanket: next.shop.blanket });
   ppMaybeTriggerEvents(state, now);
-  if (opts.daily) ppApplyDailyBonuses(next, now);
+  let reward: DailyReward | null = null;
+  if (opts.daily) {
+    const r = ppApplyDailyBonuses(next, now);
+    // Not on the very first launch: the egg is hatching then, and the card would cover it.
+    const brandNew = now - (next.createdAt || 0) < 2 * 60_000;
+    if ((r.streakBonus > 0 || r.allGreenBonus > 0) && !brandNew) {
+      const streak = state.streak.count;
+      reward = { visit: r.streakBonus, allGreen: r.allGreenBonus, streak, tomorrow: ppDailyBonus(streak + 1) };
+    }
+  }
   if (opts.notify) {
     const alert = ppLowMeterAlert(state, ppPetById(next.activePet).name, now);
     if (alert) {
@@ -219,7 +243,7 @@ async function applyTick(opts: { daily: boolean; notify: boolean }): Promise<voi
       }
     }
   }
-  useGameStore.setState({ save: next, ...derive(next, now) });
+  useGameStore.setState({ save: next, ...derive(next, now), ...(reward ? { reward } : {}) });
 }
 
 /**
@@ -329,6 +353,8 @@ export const useGameStore: UseBoundStore<StoreApi<GameStore>> = create<GameStore
       return {
         save: initialSave,
         loaded: false,
+        reward: null,
+        dismissReward: () => set({ reward: null }),
         ...derive(initialSave, initialNow),
 
         meal: () => {

@@ -33,6 +33,8 @@ export default function RoomScreen() {
   const mood = useGameStore((s) => s.mood);
   const stageIndex = useGameStore((s) => s.stageIndex);
   const isSparkle = useGameStore((s) => s.isSparkle);
+  const reward = useGameStore((s) => s.reward);
+  const dismissReward = useGameStore((s) => s.dismissReward);
   const meal = useGameStore((s) => s.meal);
   const snack = useGameStore((s) => s.snack);
   const drink = useGameStore((s) => s.drink);
@@ -71,6 +73,10 @@ export default function RoomScreen() {
     maybeCheer(stageIndex, mood === 'happy' || mood === 'excited');
   }, [stageIndex, mood]);
   const room = roomBackground(save.shop.bg);
+  // Daily bonus just paid: chime once when the card appears.
+  useEffect(() => {
+    if (reward) audioPlayer.playSfx('coin');
+  }, [reward]);
 
   const playAction = useCallback((a: PetAction, ms = 1500) => {
     setAction(a);
@@ -357,12 +363,105 @@ export default function RoomScreen() {
         </View>
         <Text style={sharedStyles.hint}>{hint}</Text>
       </ScrollView>
+      {reward ? (
+        <View style={styles.rewardWrap} testID="daily-reward">
+          <View style={styles.rewardCard}>
+            <Text style={styles.rewardTitle}>{reward.visit > 0 ? 'Daily bonus! 🎁' : 'All green! ✨'}</Text>
+            {reward.visit > 0 ? (
+              <Text style={styles.rewardCoins}>+{reward.visit} 🪙</Text>
+            ) : null}
+            {reward.visit > 0 ? (
+              <Text style={styles.rewardLine}>
+                {reward.streak >= 2 ? `🔥 ${reward.streak}-day streak!` : 'Thanks for visiting today!'}
+              </Text>
+            ) : null}
+            {reward.allGreen > 0 ? (
+              <Text style={styles.rewardLine}>+{reward.allGreen} 🪙 for keeping every meter green ✨</Text>
+            ) : null}
+            {reward.visit > 0 ? (
+              <Text style={styles.rewardNext}>
+                {reward.tomorrow > reward.visit
+                  ? `Come back tomorrow for +${reward.tomorrow} 🪙`
+                  : 'Max streak bonus! Visit every day to keep it.'}
+              </Text>
+            ) : null}
+            <Pressable
+              style={styles.rewardBtn}
+              onPress={() => {
+                audioPlayer.playSfx('button');
+                dismissReward();
+              }}
+              testID="daily-reward-ok"
+            >
+              <Text style={styles.rewardBtnText}>Yay!</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       {ToastView}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  rewardWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(124, 63, 77, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  rewardCard: {
+    backgroundColor: '#fff',
+    borderRadius: 24,
+    borderWidth: 3,
+    borderColor: COLORS.pink,
+    paddingVertical: 22,
+    paddingHorizontal: 24,
+    alignItems: 'center',
+    width: '100%',
+    maxWidth: 340,
+    gap: 6,
+  },
+  rewardTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: COLORS.brand,
+  },
+  rewardCoins: {
+    fontSize: 34,
+    fontWeight: '800',
+    color: COLORS.coinText,
+    marginVertical: 2,
+  },
+  rewardLine: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.text,
+    textAlign: 'center',
+  },
+  rewardNext: {
+    fontSize: 14,
+    color: COLORS.textSoft,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  rewardBtn: {
+    marginTop: 12,
+    backgroundColor: COLORS.pinkDark,
+    borderRadius: 999,
+    paddingHorizontal: 36,
+    paddingVertical: 11,
+  },
+  rewardBtnText: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '800',
+  },
   petTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
