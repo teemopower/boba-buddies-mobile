@@ -1,7 +1,7 @@
 /**
- * Play screen — 8 mini-games. The first three keep the extension's EXACT
- * rules (popup.js); the five added Dec 23, 2026 (Boba Catch, Peekaboo,
- * Copy the Dance, Treat Stack, Hide and Seek) live in games/MoreGames.tsx:
+ * Play screen — 7 mini-games. The first three keep the extension's EXACT
+ * rules (popup.js); the four added Dec 23, 2026 (Boba Catch, Peekaboo,
+ * Copy the Dance, Hide and Seek) live in games/MoreGames.tsx:
  *
  *  - Catch the Star: catch 8 stars in 15s, tap the ⭐ where it spawns.
  *  - Memory Match: 8 cards, 4 pairs (🍡🧋⭐🍓); flip two, a match stays,
@@ -28,9 +28,9 @@ import { audioPlayer } from '../audio/player';
 import { gameReward, useGameStore } from '../game/store';
 import { COLORS, sharedStyles } from './theme';
 import { useToast } from './helpers';
-import { BobaCatchGame, DanceGame, HideSeekGame, PeekabooGame, StackGame } from './games/MoreGames';
+import { BobaCatchGame, DanceGame, HideSeekGame, PeekabooGame } from './games/MoreGames';
 
-type GameId = 'star' | 'memory' | 'jump' | 'boba' | 'peek' | 'dance' | 'stack' | 'hide';
+type GameId = 'star' | 'memory' | 'jump' | 'boba' | 'peek' | 'dance' | 'hide';
 
 const GAMES: { id: GameId; emoji: string; name: string; desc: string }[] = [
   { id: 'star', emoji: '⭐', name: 'Catch the Star', desc: 'Catch 8 stars in 15 seconds!' },
@@ -39,7 +39,6 @@ const GAMES: { id: GameId; emoji: string; name: string; desc: string }[] = [
   { id: 'boba', emoji: '🧋', name: 'Boba Catch', desc: 'Catch 10 pearls in your cup in 25 seconds!' },
   { id: 'peek', emoji: '🙈', name: 'Peekaboo', desc: 'Tap your pal 10 times before it hides!' },
   { id: 'dance', emoji: '💃', name: 'Copy the Dance', desc: 'Copy your pal’s moves, up to 5 in a row!' },
-  { id: 'stack', emoji: '🍡', name: 'Treat Stack', desc: 'Stack 8 mochi without a miss!' },
   { id: 'hide', emoji: '🫣', name: 'Hide and Seek', desc: 'Follow the cup your pal hides under!' },
 ];
 
@@ -69,7 +68,7 @@ export default function PlayScreen() {
     }
     audioPlayer.playSfx('button');
     setOpenGame(id);
-    // With 8 games the list fills the screen: bring the opened game into view
+    // With 7 games the list fills the screen: bring the opened game into view
     // once it has laid out (onContentSizeChange), with a timer as a fallback.
     wantScroll.current = true;
     setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 250);
@@ -122,7 +121,6 @@ export default function PlayScreen() {
         {openGame === 'boba' && <BobaCatchGame key="boba" onClose={() => setOpenGame(null)} />}
         {openGame === 'peek' && <PeekabooGame key="peek" onClose={() => setOpenGame(null)} />}
         {openGame === 'dance' && <DanceGame key="dance" onClose={() => setOpenGame(null)} />}
-        {openGame === 'stack' && <StackGame key="stack" onClose={() => setOpenGame(null)} />}
         {openGame === 'hide' && <HideSeekGame key="hide" onClose={() => setOpenGame(null)} />}
       </ScrollView>
       {ToastView}
