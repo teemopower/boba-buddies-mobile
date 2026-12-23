@@ -235,8 +235,24 @@ function applyLiveSleepTick(): void {
   const next = cloneSave(save);
   const state = activeState(next);
   if (!state) return;
-  if (!ppLiveSleepTick(state, now, next.shop.blanket)) return;
+  if (!ppLiveSleepTick(state, now, next.shop.blanket)) {
+    // Awake: still pick up a stage change (the egg hatching) without waiting for the 60s tick.
+    refreshStage(now);
+    return;
+  }
   useGameStore.setState({ save: next, ...derive(next, now) });
+}
+
+/**
+ * Growth is time-based, but the store only re-derives the stage on ticks and actions.
+ * Call this whenever the clock moves: it updates the stage (and mood) the moment it
+ * changes, e.g. the egg hatching 30 s after adoption. No-op (no re-render) otherwise.
+ */
+export function refreshStage(now: number = Date.now()): void {
+  const { save, stageIndex } = useGameStore.getState();
+  const state = activeState(save);
+  if (!state || ppStageIndex(state, now) === stageIndex) return;
+  useGameStore.setState(derive(save, now));
 }
 
 /**

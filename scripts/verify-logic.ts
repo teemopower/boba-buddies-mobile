@@ -236,11 +236,22 @@ async function main(): Promise<void> {
     const med = L.ppDefaultSave(NOW);
     const ms = med.pets.momo;
     ms.meters.health = 20; // sick
+    check('medicine blocked with none in stock', L.ppDoMedicine(med, NOW), false);
+    med.coins = 59;
+    check('medicine: shop refuses at 59 coins', L.ppBuyShopItem(med, 'medicine', NOW), false);
+    med.coins = 130;
+    check('medicine: buy one', L.ppBuyShopItem(med, 'medicine', NOW), true);
+    check('medicine: re-buyable', L.ppBuyShopItem(med, 'medicine', NOW), true);
+    check('medicine: -60 coins each', med.coins, 10);
+    check('medicine: 2 in stock', med.shop.medicine, 2);
+    check('medicine: not a durable', med.shop.owned.includes('medicine'), false);
     check('medicine works when sick', L.ppDoMedicine(med, NOW), true);
-    check('medicine: -10 coins', med.coins, 40);
-    check('medicine: health +25', ms.meters.health, 45);
+    check('medicine: uses one', med.shop.medicine, 1);
+    check('medicine: coins untouched', med.coins, 10);
+    check('medicine: full cure', ms.meters.health, 100);
     check('medicine: cured resets doses', ms.dosesTaken, 0);
     check('medicine blocked when healthy', L.ppDoMedicine(med, NOW), false);
+    check('medicine: kept when blocked', med.shop.medicine, 1);
   }
 
   // --- Extra: health drift ---------------------------------------------------
@@ -349,8 +360,8 @@ async function main(): Promise<void> {
   {
     check('roster: 10 pets', L.PP.PETS.length, 10);
     check('roster ids', L.PP.PETS.map((p) => p.id).join(','), 'momo,kiki,boba,yuki,taro,purin,sora,miso,hana,nori');
-    check('shop: 7 items', L.PP.SHOP.length, 7);
-    check('shop ids', L.PP.SHOP.map((s) => s.id).join(','), 'bow,starToy,bobaTea,blanket,treatJar,garden,night');
+    check('shop: 8 items', L.PP.SHOP.length, 8);
+    check('shop ids', L.PP.SHOP.map((s) => s.id).join(','), 'bow,starToy,bobaTea,blanket,treatJar,medicine,garden,night');
     check('boba price', L.ppPetById('boba').price, 0.98);
     check('hana price', L.ppPetById('hana').price, 1.99);
   }
@@ -428,8 +439,10 @@ async function main(): Promise<void> {
     sickBroke.pets.momo.meters.health = 10; // sick + broke: the old soft-lock
     const sickBrokeWin = L.ppGameReward(sickBroke, true, NOW);
     check('sick + broke: win pays +15 coins', sickBrokeWin?.coins, 15);
-    check('sick + broke: medicine now affordable', L.ppDoMedicine(sickBroke, NOW), true);
-    check('sick + broke: medicine -10 coins', sickBroke.coins, 5);
+    // Medicine costs 60 now: a sick, broke pet can still play to earn it (4 wins).
+    for (let i = 0; i < 3; i++) L.ppGameReward(sickBroke, true, NOW);
+    check('sick + broke: 4 wins buy medicine', L.ppBuyShopItem(sickBroke, 'medicine', NOW), true);
+    check('sick + broke: medicine cures', L.ppDoMedicine(sickBroke, NOW), true);
     const sickLose = L.ppDefaultSave(NOW);
     sickLose.pets.momo.meters.health = 10;
     check('game allowed when sick: loss +3 coins', L.ppGameReward(sickLose, false, NOW)?.coins, 3);

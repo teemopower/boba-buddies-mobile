@@ -3,7 +3,8 @@
  *
  * Copy, button rules and hints are the extension's (popup.js render()):
  *  - no actions while sleeping except Wake;
- *  - Medicine only when sick (and 10 coins);
+ *  - Medicine only when sick, from the stock bought in the Shop (60 coins, full cure);
+ *    with none in stock the button goes to the Shop;
  *  - Scold only during a tantrum (button hidden otherwise);
  *  - Potty is highlighted while a potty need is pending.
  * Tapping the pet gives it a pat (+2 happiness, blocked while asleep).
@@ -13,18 +14,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
+import type { TabParamList } from '../navigation/AppNavigator';
 import PetStage from '../components/PetStage';
 import type { PetAction } from '../components/PetStage';
 import { audioPlayer } from '../audio/player';
 import { PP, ppAgeDays, ppHatchInMs, ppPetById } from '../game/logic';
-import { useGameStore } from '../game/store';
+import { refreshStage, useGameStore } from '../game/store';
 import { maybeCheer } from '../game/cheer';
 import { COLORS, METER_DEFS, roomBackground, sharedStyles } from './theme';
 import { ACTION_BUBBLES, useAudioPrefs, useToast } from './helpers';
 
 export default function RoomScreen() {
   const insets = useSafeAreaInsets();
+  const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
   const save = useGameStore((s) => s.save);
   const mood = useGameStore((s) => s.mood);
   const stageIndex = useGameStore((s) => s.stageIndex);
@@ -57,6 +61,10 @@ export default function RoomScreen() {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+  // The countdown runs on this clock, so the egg must hatch on it too (not on the 60s tick).
+  useEffect(() => {
+    refreshStage(now);
+  }, [now]);
   const grumpy = now < (state?.tantrumUntil ?? 0);
   // Happy, grown pet = a good moment for the store's own rating sheet.
   useEffect(() => {
@@ -116,7 +124,9 @@ export default function RoomScreen() {
   const hint = sleeping
     ? 'Sleeping… energy is coming back. 💤'
     : sick
-      ? 'Sick! Give medicine (10 coins) to feel better. 🤒'
+      ? (save.shop.medicine || 0) > 0
+        ? 'Sick! Give medicine to feel better. 🤒'
+        : 'Sick! Get medicine in the Shop (60 coins). 🤒'
       : sad
         ? 'Too sad to play — fix a need and give a pat. 🥺'
         : mood === 'potty'
@@ -150,11 +160,17 @@ export default function RoomScreen() {
     audioPlayer.playSfx('scrub');
     playAction('bath', 1800);
   };
+  const medStock = save.shop.medicine || 0;
   const doMedicine = () => {
-    if (mood !== 'sick' || save.coins < 10) return;
+    if (mood !== 'sick') return;
+    if (medStock < 1) {
+      showToast('No medicine yet — get some in the Shop! 💊');
+      audioPlayer.playSfx('button');
+      navigation.navigate('Shop');
+      return;
+    }
     medicine();
-    const after = useGameStore.getState().save.pets[save.activePet];
-    say(after && after.meters.health >= 30 ? ACTION_BUBBLES.medicineBetter : ACTION_BUBBLES.medicineMore, 3000);
+    say(ACTION_BUBBLES.medicineBetter, 3000);
     audioPlayer.playSfx('gulp');
     playAction('sick', 1500);
   };
@@ -313,12 +329,14 @@ export default function RoomScreen() {
             <Text style={styles.actText}>🧼 Bath</Text>
           </Pressable>
           <Pressable
-            style={btn(!sick || sleeping || save.coins < 10)}
-            disabled={!sick || sleeping || save.coins < 10}
+            style={btn(!sick || sleeping)}
+            disabled={!sick || sleeping}
             onPress={doMedicine}
             testID="btn-medicine"
           >
-            <Text style={styles.actText}>{sick ? '💊 Medicine · 10🪙' : '💊 Medicine'}</Text>
+            <Text style={styles.actText}>
+              {'💊 Medicine' + (medStock > 0 ? ' · ' + medStock : sick ? ' · Shop' : '')}
+            </Text>
           </Pressable>
           <Pressable
             style={btn(sleeping, state.pottyPending)}

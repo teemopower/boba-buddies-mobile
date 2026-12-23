@@ -80,6 +80,8 @@ export interface ShopState {
   blanket: boolean;
   starToy: boolean;
   bg: string | null;
+  /** medicine bottles in stock (bought in the Shop, used from the Room). */
+  medicine: number;
 }
 
 export interface Save {
@@ -108,7 +110,7 @@ export interface Pet {
   frameTop: Record<FrameName, number>;
 }
 
-export type ShopKind = 'hat' | 'passive' | 'drink' | 'food' | 'bg';
+export type ShopKind = 'hat' | 'passive' | 'drink' | 'food' | 'medicine' | 'bg';
 
 export interface ShopItem {
   id: string;
@@ -132,9 +134,9 @@ export const PP = {
   HEALTH_RECOVER_PER_HOUR: 1,
   HEALTH_DAMAGE_PER_HOUR: 2,
 
-  // Growth: the egg hatches in 30 seconds, then 1 real day = 1 stage step.
-  // Egg -> Baby (30 s) -> Child (1 day after hatch) -> Teen (2 days) -> Adult (3 days).
-  EGG_MS: 30 * 1000,
+  // Growth: the egg hatches in 3 seconds, then 1 real day = 1 stage step.
+  // Egg -> Baby (3 s) -> Child (1 day after hatch) -> Teen (2 days) -> Adult (3 days).
+  EGG_MS: 3 * 1000,
   STAGES: ['Egg', 'Baby', 'Child', 'Teen', 'Adult'],
 
   PETS: [
@@ -176,6 +178,7 @@ export const PP = {
     { id: 'bobaTea', name: 'Boba Tea', price: 10, icon: '🧋', desc: 'A tasty drink: +40 Thirst, +8 Happy.', kind: 'drink' },
     { id: 'blanket', name: 'Cozy Blanket', price: 60, icon: '🛏️', desc: 'Sleep restores Energy twice as fast.', kind: 'passive' },
     { id: 'treatJar', name: 'Treat Jar', price: 15, icon: '🍪', desc: 'A jar of treats: +30 Hunger, +10 Happy.', kind: 'food' },
+    { id: 'medicine', name: 'Medicine', price: 60, icon: '💊', desc: 'Keep it for when your pal gets sick: one dose is a full cure.', kind: 'medicine' },
     { id: 'garden', name: 'Sunny Garden', price: 60, icon: '🌸', desc: 'A sunny garden room theme.', kind: 'bg' },
     { id: 'night', name: 'Cozy Night', price: 60, icon: '🌙', desc: 'A starry night room theme.', kind: 'bg' },
   ] as ShopItem[],
@@ -248,7 +251,7 @@ export function ppDefaultSave(now: number): Save {
     version: PP.VERSION,
     activePet: 'momo',
     coins: 50,
-    shop: { owned: [], blanket: false, starToy: false, bg: null },
+    shop: { owned: [], blanket: false, starToy: false, bg: null, medicine: 0 },
     ownedPets: [],
     pets,
     createdAt: now,
@@ -266,7 +269,7 @@ export function ppAgeDays(state: PetState, now: number): number {
 }
 
 /** Growth stage index 0..4 (Egg..Adult).
- * The egg hatches 30 seconds after adoption, then 1 day = 1 step
+ * The egg hatches 3 seconds after adoption, then 1 day = 1 step
  * (Baby on the hatch day, Child 1 day after hatch, Teen 2 days, Adult 3 days). */
 export function ppStageIndex(state: PetState, now: number): number {
   const elapsed = now - state.bornAt;
@@ -542,20 +545,20 @@ export function ppDoBath(state: PetState, now: number): void {
 }
 
 /**
- * Medicine: only when the mood is sick (health < 30 and awake — popup.js
- * gates on `mood !== 'sick'`) and only with >= 10 coins. Costs 10 coins,
- * +25 health. Cured at health >= 30 (dosesTaken resets to 0, as in popup.js).
- * Returns false when blocked (no coins spent, nothing changed).
+ * Medicine (Dec 23, 2026, mobile only): bought in the Shop for 60 coins and kept
+ * in stock (save.shop.medicine). Only when the mood is sick (health < 30 and
+ * awake) and with at least one in stock. Uses one; a full cure (health 100,
+ * dosesTaken back to 0). Replaces the old 10-coin, +25-health dose.
+ * Returns false when blocked (nothing used, nothing changed).
  */
 export function ppDoMedicine(save: Save, now: number): boolean {
   const state = save.pets[save.activePet];
   if (!state) return false;
-  if (ppDeriveMood(state, now) !== 'sick' || save.coins < 10) return false;
-  save.coins -= 10;
-  state.meters.health = ppClamp(state.meters.health + 25);
-  state.dosesTaken += 1;
+  if (ppDeriveMood(state, now) !== 'sick' || (save.shop.medicine || 0) < 1) return false;
+  save.shop.medicine = (save.shop.medicine || 0) - 1;
+  state.meters.health = 100;
+  state.dosesTaken = 0;
   touch(state, now);
-  if (state.meters.health >= 30) state.dosesTaken = 0;
   return true;
 }
 
@@ -646,6 +649,7 @@ export function ppGameReward(
  * - bobaTea (drink) / treatJar (food): consumables — NOT added to
  *   shop.owned; bobaTea also sets excitedUntil +30s (popup.js).
  * - starToy / blanket (passive): added to owned + flag set.
+ * - medicine: re-buyable, +1 in stock (save.shop.medicine).
  * - garden / night (bg): added to owned + equipped immediately.
  */
 export function ppBuyShopItem(save: Save, id: string, now: number): boolean {
@@ -663,6 +667,11 @@ export function ppBuyShopItem(save: Save, id: string, now: number): boolean {
     state.meters.happiness = ppClamp(state.meters.happiness + 8);
     state.excitedUntil = now + 30000;
     touch(state, now);
+    return true;
+  }
+  if (item.kind === 'medicine') {
+    // Re-buyable; goes into stock for the Room's Medicine button.
+    save.shop.medicine = (save.shop.medicine || 0) + 1;
     return true;
   }
   if (item.kind === 'food') {

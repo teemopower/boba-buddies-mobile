@@ -69,7 +69,7 @@ export default function PlayScreen() {
       </View>
       <ScrollView contentContainerStyle={sharedStyles.scrollContent} showsVerticalScrollIndicator={false}>
         <Text style={sharedStyles.title}>Mini-games</Text>
-        <Text style={sharedStyles.sub}>
+        <Text style={sharedStyles.subBig}>
           Win a game: +15 coins, +12 happiness (Star Toy: +8 more), weight −1. Just playing: +3 coins, +4 happiness.
         </Text>
         {mood === 'sad' ? (

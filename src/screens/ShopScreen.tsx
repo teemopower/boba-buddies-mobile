@@ -1,5 +1,5 @@
 /**
- * Shop screen — the 7 shop items from logic.ts SHOP, with the
+ * Shop screen — the 8 shop items from logic.ts SHOP, with the
  * extension's exact behavior (popup.js renderShop buy handler):
  *
  *  - Pink Bow 40: buy, then Wear / Take off (hat shows on the pet).
@@ -8,6 +8,8 @@
  *    so the pet is seen sipping it.
  *  - Cozy Blanket 60: passive, sleep energy recovery doubled.
  *  - Treat Jar 15: consumable, +30 hunger / +10 happy; jumps to the Room.
+ *  - Medicine 60: re-buyable, goes into stock; the Room's Medicine button
+ *    uses one when the pet is sick (full cure).
  *  - Sunny Garden 60 / Cozy Night 60: room backgrounds, Buy then
  *    Equip / Equipped.
  *
@@ -76,6 +78,12 @@ export default function ShopScreen() {
       navigation.navigate('Room');
       return;
     }
+    if (item.kind === 'medicine') {
+      const n = useGameStore.getState().save.shop.medicine || 0;
+      showToast(`Medicine in the cabinet! 💊 You have ${n}.`);
+      audioPlayer.playSfx('ding');
+      return;
+    }
     audioPlayer.playSfx('ding');
     if (item.id === 'bow') showToast('Pink Bow bought + worn! 🎀');
     else if (item.id === 'starToy') showToast('Star Toy! Playing earns more happiness. ⭐');
@@ -101,7 +109,7 @@ export default function ShopScreen() {
         </Pressable>
       );
     }
-    if (item.kind === 'drink' || item.kind === 'food') {
+    if (item.kind === 'drink' || item.kind === 'food' || item.kind === 'medicine') {
       return (
         <Pressable
           style={[styles.miniBtn, cantAfford && styles.miniBtnDisabled]}
@@ -164,7 +172,7 @@ export default function ShopScreen() {
       </View>
       <ScrollView contentContainerStyle={sharedStyles.scrollContent} showsVerticalScrollIndicator={false}>
         <Text style={sharedStyles.title}>Treats, toys &amp; themes</Text>
-        <Text style={sharedStyles.sub}>Win mini-games to earn coins. Food and drinks are re-buyable — enjoy!</Text>
+        <Text style={sharedStyles.subBig}>Win mini-games to earn coins. Food, drinks and medicine are re-buyable — enjoy!</Text>
         <View style={styles.list}>
           {PP.SHOP.map((item) => (
             <View key={item.id} style={styles.item} testID={`shop-item-${item.id}`}>
@@ -172,6 +180,9 @@ export default function ShopScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.name}>{item.name}</Text>
                 <Text style={styles.desc}>{item.desc}</Text>
+                {item.kind === 'medicine' && (save.shop.medicine || 0) > 0 ? (
+                  <Text style={styles.desc} testID="medicine-stock">You have {save.shop.medicine} 💊</Text>
+                ) : null}
               </View>
               {renderButton(item)}
             </View>

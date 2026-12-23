@@ -109,6 +109,14 @@ export const sharedStyles = StyleSheet.create({
     marginTop: 2,
     marginBottom: 10,
   },
+  /** Rule lines people need to read (Play rewards, Shop intro): bigger and darker than `sub`. */
+  subBig: {
+    fontSize: 15,
+    lineHeight: 21,
+    color: COLORS.textSoft,
+    marginTop: 4,
+    marginBottom: 12,
+  },
   card: {
     backgroundColor: COLORS.surface,
     borderWidth: 2,
