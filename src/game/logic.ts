@@ -142,7 +142,7 @@ export const PP = {
   STAGES: ['Egg', 'Baby', 'Child', 'Teen', 'Adult'],
 
   PETS: [
-    { id: 'momo', name: 'Momo', price: 0, img: 'img/momo.png', headTop: 0.037, fav: 'Mochi', favDrink: 'Milk tea', blurb: 'A sleepy mochi blob. Based on Muse.',
+    { id: 'momo', name: 'Momo', price: 0, img: 'img/momo.png', headTop: 0.037, fav: 'Mochi', favDrink: 'Milk tea', blurb: 'A sleepy mochi blob.',
       frames: { blink: 'img/momo-blink.png', eat: 'img/momo-eat.png', drink: 'img/momo-drink.png', happy: 'img/momo-happy.png', sad: 'img/momo-sad.png', sleep: 'img/momo-sleep.png' },
       frameTop: { blink: 0.0586, eat: 0.0508, drink: 0.0527, happy: 0.0781, sad: 0.0508, sleep: 0.0625 } },
     { id: 'kiki', name: 'Kiki', price: 0, img: 'img/kiki.png', headTop: 0.057, fav: 'Fetch', favDrink: 'Juice', blurb: 'A hyper fox kit. Gets the zoomies.',
